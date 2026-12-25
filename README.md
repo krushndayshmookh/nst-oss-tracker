@@ -60,6 +60,9 @@ The fixtures are written for the academic year 2026-27, so the tests run on a cl
 1 Dec 2026 (`test/helpers/clock.js`, imported first by every test file): the result does not depend on the day the
 suite runs. `TEST_NOW=<ISO date-time> npm test` runs it as of another moment, `TEST_REAL_CLOCK=1` on the real clock.
 
+CI (`.github/workflows/ci.yml`) runs the same suite on every push to `main` and every pull request, against the
+`mongod` of the image named in `k8s/10-mongo.yaml`, and checks that the manifests build. It does not deploy.
+
 ## Scripts
 
 Every script reads `MONGODB_URI` / `MONGODB_DB` from the environment (add `--env-file=.env` locally) and records
