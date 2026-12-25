@@ -611,4 +611,18 @@ test('date range fields: a typed day applies on Enter or on leaving the field, a
   // picked in the calendar (no key): at once
   from.value = '2026-09-01'; from.dispatch('change');
   assert.deepEqual(sent.map((p) => p.from), ['2026-08-01', '2026-09-01']);
+  // From, then To: nothing is applied until both fields are left
+  sent.length = 0;
+  const to = bar.querySelector('input[name=to]');
+  key('2'); from.value = '2026-08-01'; from.dispatch('change'); from.dispatch('blur', { relatedTarget: to });
+  assert.deepEqual(sent, []);
+  to.dispatch('keydown', { key: '3' }); to.value = '2026-09-30'; to.dispatch('change'); to.dispatch('blur');
+  assert.deepEqual(sent, [{ from: '2026-08-01', to: '2026-09-30', range: '' }]);
+  // a mouse pick after a key press applies at once; an autofill key event has no `key`
+  sent.length = 0;
+  from.dispatch('keydown', {}); from.dispatch('pointerdown'); from.value = '2026-08-15'; from.dispatch('change');
+  assert.equal(sent.length, 1);
+  // a key that changes nothing applies nothing
+  key('ArrowRight'); from.dispatch('blur');
+  assert.equal(sent.length, 1);
 });

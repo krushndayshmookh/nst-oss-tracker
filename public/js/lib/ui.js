@@ -825,19 +825,29 @@ export function rangeBar({ presets = [], query = {}, onChange, defaultKey = 'ay'
   const to = h('input', { type: 'date', id: toId, name: 'to', value: query.to || '', class: query.to ? 'is-set' : null, min: query.from || null });
   // A year being typed passes through 0002, 0020, 0202: such a value is not sent (the server refuses days outside 1970 to 2199).
   const usable = (v) => !v || (v >= '1970-01-01' && v <= '2199-12-31');
+  const route = globalThis.location?.hash;
+  let keys = false;   // the last action in the fields was a key press, not the mouse
+  let dirty = false;  // a typed day that has not been applied yet
   const commit = () => {
     if (!usable(from.value) || !usable(to.value)) return;
+    dirty = false;
+    if (from.value === (query.from || '') && to.value === (query.to || '')) return;
     if (from.value || to.value) emit({ from: from.value, to: to.value }); else emit({});
   };
   // A day picked with the mouse applies at once. A day typed on the keyboard fires `change` after every key, and
-  // applying each one re-renders the page under the reader's fingers, so typed input applies on Enter or on leaving the field.
+  // applying each one re-renders the page under the reader's fingers, so typed days apply on Enter or on leaving
+  // both fields (moving from one to the other applies nothing yet).
   for (const input of [from, to]) {
-    let typing = false;
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { typing = false; commit(); } else if (e.key.length === 1 || /^(Arrow|Backspace|Delete)/.test(e.key)) typing = true;
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); else keys = true; });
+    input.addEventListener('pointerdown', () => { keys = false; });
+    input.addEventListener('change', () => { if (keys) dirty = true; else commit(); });
+    input.addEventListener('blur', (e) => {
+      keys = false;
+      if (!dirty || e.relatedTarget === from || e.relatedTarget === to) return;
+      // Going back re-renders the page, which removes the focused field and fires `blur`: that is not the reader applying a day.
+      if (globalThis.location?.hash !== route) return;
+      commit();
     });
-    input.addEventListener('change', () => { if (!typing) commit(); });
-    input.addEventListener('blur', () => { if (typing) { typing = false; commit(); } });
   }
   return h('div', { class: 'rangebar', role: 'group', 'aria-label': 'Date range' },
     h('div', { class: 'btn-group' }, presets.map((p) => h('button', {
