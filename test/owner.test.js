@@ -992,3 +992,58 @@ test('owner summary: "by year" has one group per year label, also when several b
     await app.close();
   }
 });
+
+test('owner scores go stale on admin changes that leave no job behind: deactivate, purge, edit, bulk update, override reset', async () => {
+  const db = await freshDb();
+  await seedDb(db);
+  const app = await startApp(db, { ownerPassword: OWNER_PASSWORD });
+  const s = session(app);
+  const summary = async () => (await app.get('/api/owner/summary')).body;
+  const settle = async () => { await summary(); await whenIdle(db); return summary(); };
+  const usernames = async () => (await app.get('/api/owner/students?limit=100')).body.items.map((x) => x.username).sort();
+  const bands = (sum) => Object.values(sum.programs[0].counts).reduce((a, b) => a + b, 0);
+  try {
+    await s.login();
+    await s.unlock();
+    let sum = await settle();
+    assert.deepEqual([sum.stale, sum.students, bands(sum)], [false, 3, 3]);
+    assert.deepEqual(await usernames(), ['Alice', 'Bob', 'carol']);
+
+    // deactivated: hidden everywhere, so the private page must not keep scoring her
+    assert.equal((await app.del('/api/admin/students/carol')).status, 200);
+    assert.equal((await summary()).stale, true, 'deactivating a student makes the scores stale');
+    sum = await settle();
+    assert.deepEqual([sum.stale, sum.students, bands(sum)], [false, 2, 2]);
+    assert.deepEqual(await usernames(), ['Alice', 'Bob']);
+
+    // campus edit: the groups of the summary follow
+    assert.equal((await app.patch('/api/admin/students/bob', { campus: 'SMRU' })).status, 200);
+    assert.equal((await summary()).stale, true, 'editing a student makes the scores stale');
+    sum = await settle();
+    assert.deepEqual(sum.byCampus.map((g) => g.campus), ['RU', 'SMRU']);
+
+    // bulk update of an existing student
+    assert.equal((await app.post('/api/admin/students/bulk', { rows: [{ github_username: 'bob', campus: 'SVYASA' }] })).body.updated, 1);
+    assert.equal((await summary()).stale, true, 'a bulk update makes the scores stale');
+    sum = await settle();
+    assert.deepEqual(sum.byCampus.map((g) => g.campus), ['RU', 'SVYASA']);
+
+    // an override and its reset (the reset clears overrideAt, so it cannot be found by date)
+    assert.equal((await app.post('/api/admin/repos/override', { repo: 'zulip/zulip', override: 'exclude', note: 'x' })).status, 200);
+    assert.equal((await summary()).stale, true);
+    await settle();
+    assert.equal((await app.post('/api/admin/repos/override', { repo: 'zulip/zulip', override: null })).status, 200);
+    assert.equal((await summary()).stale, true, 'resetting an override makes the scores stale');
+    await settle();
+
+    // purged: gone from the private page as well
+    assert.equal((await app.del('/api/admin/students/alice?purge=1')).status, 200);
+    assert.equal((await summary()).stale, true, 'purging a student makes the scores stale');
+    sum = await settle();
+    assert.deepEqual([sum.students, bands(sum)], [1, 1]);
+    assert.deepEqual(await usernames(), ['Bob']);
+    assert.equal(await db.collection('program_scores').countDocuments({ _id: 'alice' }), 0);
+  } finally {
+    await app.close();
+  }
+});
