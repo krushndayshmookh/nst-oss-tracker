@@ -101,7 +101,7 @@ export default async function (el, ctx) {
     }),
     statCard({ label: 'Students merged into a major project', value: students.withMajorMerged, sub: `projects with ${majorStars}+ stars` }),
     statCard({
-      label: 'Merged PRs in major projects', value: prs.osMergedByTier.major, sub: `${fmt.pct(prs.osMergedByTier.major, prs.osMerged)} of merged`,
+      label: 'Merged PRs in major projects', value: prs.osMergedByTier.major, sub: prs.osMerged ? `${fmt.pct(prs.osMergedByTier.major, prs.osMerged)} of merged` : 'none merged in the period',
       href: link('/prs', { ...cohort, state: 'merged', tier: 'major' }, ctx), title: 'See the pull requests merged into major projects',
     }),
     statCard({ label: 'Open-source PRs awaiting review', value: prs.osOpen, sub: ranged ? 'opened in the period, open now' : 'open now', href: link('/prs', { ...cohort, state: 'open' }, ctx) }),
@@ -266,11 +266,11 @@ export default async function (el, ctx) {
         h('p', { class: 'card-note' }, `Major: ${majorStars}+ stars. Established: ${rules.tiers ? fmt.num(rules.tiers.established) : '200'}+. Emerging: below that.`)),
       card({ title: 'Open-source PR outcome' },
         prs.osPrs ? h('div', { class: 'chart-box chart-box-sm' }, outcomeCanvas) : h('p', { class: 'muted' }, 'No open-source pull requests yet.'),
-        h('p', { class: 'card-note' }, `${fmt.pct(prs.osMerged, prs.osMerged + osClosed)} of the open-source pull requests that have been decided were merged.`)),
+        prs.osMerged + osClosed ? h('p', { class: 'card-note' }, `${fmt.pct(prs.osMerged, prs.osMerged + osClosed)} of the open-source pull requests that have been decided were merged.`) : null),
       card({ title: 'All pull requests by category', note: fmt.num(prs.total) },
         mixBar(prs.byCategory, { merged: prs.osMerged, period, legend: true, large: true }),
         h('p', { class: 'card-note' },
-          `Only the ${fmt.pct(prs.byCategory.open_source, prs.total)} classified as open source count towards the headline. `,
+          prs.total ? `Only the ${fmt.pct(prs.byCategory.open_source, prs.total)} classified as open source count towards the headline. ` : 'Only pull requests classified as open source count towards the headline. ',
           h('a', { href: link('/about', {}, ctx) }, 'How categories work')))),
   );
 

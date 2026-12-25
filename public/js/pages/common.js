@@ -117,11 +117,16 @@ export function yearLabel(s, past = false) {
  * instead of an error page whose every link repeats the bad range.
  */
 export function sanitizeRange(query = {}, meta = null) {
-  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  // the server's rule: a real calendar day (30 Feb is none, though Date.parse accepts it) from 1970 to 2199
+  const isDay = (v) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < '1970-01-01' || v > '2199-12-31') return false;
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  };
   const out = { ...query };
   let changed = false;
   const drop = (k) => { if (k in out) { delete out[k]; changed = true; } };
-  for (const k of ['from', 'to']) if (out[k] && (!iso.test(out[k]) || Number.isNaN(Date.parse(out[k])))) drop(k);
+  for (const k of ['from', 'to']) if (out[k] && !isDay(out[k])) drop(k);
   if (out.from && out.to && out.from > out.to) { const t = out.from; out.from = out.to; out.to = t; changed = true; }
   if (out.range && (out.from || out.to)) drop('range');
   if (out.range && hasRanges(meta) && !meta.presets.some((p) => p.key === out.range)) drop('range');
