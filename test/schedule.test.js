@@ -11,7 +11,7 @@ import { invalidateContext } from '../src/classify.js';
 import { refreshAggregates, upsertPRs } from '../src/ingest.js';
 import { parseCsv } from '../src/csv.js';
 import { MISSING_FILTERS, MISSING_KEYS, missingOf } from '../src/routes/common.js';
-import { registerHandler, startRunner, unregisterHandler, whenIdle } from '../src/jobs.js';
+import { enqueue, registerHandler, startRunner, unregisterHandler, whenIdle } from '../src/jobs.js';
 import { sync as realSync } from '../src/jobHandlers.js';
 import { ensureSchedule, loadSchedule, pauseSchedule, resumeSchedule, startScheduler, tick, updateSchedule } from '../src/scheduler.js';
 
@@ -25,7 +25,14 @@ async function freshDb() {
   invalidateContext();
   return db;
 }
-const at = (iso) => ({ now: new Date(iso), tz: 'Asia/Kolkata' });
+// The simulated clock also stamps the jobs the scheduler queues. The runner stamps them with the real clock, which
+// would make them newer (or older) than the hand-made jobs of a test depending on the day the suite runs.
+const enqueueAt = (now) => async (db, type, params) => {
+  const job = await enqueue(db, type, params);
+  await collections(db).jobs.updateOne({ _id: job._id }, { $set: { createdAt: now } });
+  return { ...job, createdAt: now };
+};
+const at = (iso) => ({ now: new Date(iso), tz: 'Asia/Kolkata', enqueueJob: enqueueAt(new Date(iso)) });
 const EMPTY = { students: 0, ok: 0, failed: 0, prs: 0, renamed: 0, notFound: 0 };
 const cutOff = (id, params, createdAt, extra = {}) => ({ _id: id, type: 'sync', runner: 'app', status: 'running', params, createdAt, startedAt: createdAt, finishedAt: null,
   progress: { done: 1, total: 9 }, summary: null, log: [], error: null, ...extra });
