@@ -1,5 +1,6 @@
 // SPEC addenda B and C, second pass: recovery rules, settings-driven concurrency, cancel during a long wait,
 // concurrent triggers, missing-data details. Real mongod, mocked GitHub.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMongo } from './helpers/mongo.js';

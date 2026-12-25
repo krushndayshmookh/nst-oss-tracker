@@ -1,4 +1,5 @@
 // Regression tests for the review findings on fetching, importing and security hardening.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';

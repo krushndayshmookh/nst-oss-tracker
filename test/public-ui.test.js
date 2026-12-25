@@ -1,6 +1,7 @@
 // Public frontend logic of addenda D, E (mix bar) and F that runs without a browser: the pure helpers of
 // public/js/pages/campus-common.js on fixtures shaped like GET /api/campuses and GET /api/activity, and the wiring
 // of the Campuses routes. Rendering was checked in headless Chromium (1280 / 375 px, light / dark).
+import './helpers/clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

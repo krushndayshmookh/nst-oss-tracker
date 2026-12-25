@@ -4,6 +4,7 @@
 // endpoint and params of each kind, the issue and review tables, the new students columns and sorts, the profile tabs
 // and state chips, the overview cards and chart series, the activity metric options, campus columns, project and
 // organisation links, admin summaries, pages against an API without the addendum, and that API text stays text.
+import './helpers/clock.js';
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 

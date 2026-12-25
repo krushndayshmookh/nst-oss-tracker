@@ -1,4 +1,5 @@
 // SPEC addendum G: the private "Krushn's dashboard" — access, scoring, org mapping, API (real mongod).
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

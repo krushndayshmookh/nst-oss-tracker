@@ -56,6 +56,10 @@ Public site: <http://localhost:3000>. Admin area: <http://localhost:3000/admin>.
 Tests: `npm test` (`node --test`). The tests start their own `mongod` on a random port with a temporary data
 directory; set `MONGOD_BIN` if `mongod` is not on the `PATH`. GitHub is mocked, no token is needed.
 
+The fixtures are written for the academic year 2026-27, so the tests run on a clock of their own that starts on
+1 Dec 2026 (`test/helpers/clock.js`, imported first by every test file): the result does not depend on the day the
+suite runs. `TEST_NOW=<ISO date-time> npm test` runs it as of another moment, `TEST_REAL_CLOCK=1` on the real clock.
+
 ## Scripts
 
 Every script reads `MONGODB_URI` / `MONGODB_DB` from the environment (add `--env-file=.env` locally) and records

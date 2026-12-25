@@ -1,4 +1,5 @@
 // Public + admin API against a real mongod (SPEC sections 5, 6 and Appendix A).
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';

@@ -1,6 +1,7 @@
 // Private dashboard → Past results: GET /api/owner/past-results (selected vs not-selected applicants of a past round).
 // Real mongod; fixtures cover the groups, the org matching (exact, program_orgs, contains, empty, none), the academic
 // year and the application deadline bounded in IST, and access (401 without the owner cookie).
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMongo } from './helpers/mongo.js';

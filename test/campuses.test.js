@@ -1,4 +1,5 @@
 // SPEC addenda D (per-100-students rates, cohorts) and F (GET /api/campuses, GET /api/campuses/:campus) against a real mongod.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMongo } from './helpers/mongo.js';

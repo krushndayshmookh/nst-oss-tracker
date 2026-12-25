@@ -1,5 +1,6 @@
 // Technology distribution (SPEC addendum H): domain rules, ingest of languages / topics, GET /api/tech and the
 // technology fields of other payloads, and the repoMeta enrichment job with a mocked GitHub. Real mongod.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMongo } from './helpers/mongo.js';

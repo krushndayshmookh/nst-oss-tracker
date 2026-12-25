@@ -1,4 +1,5 @@
 // src/github.js against an in-memory GitHub (global fetch is never used: the sandbox cannot reach the API).
+import './helpers/clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeSleep, json, mockGitHub } from './helpers/github.js';

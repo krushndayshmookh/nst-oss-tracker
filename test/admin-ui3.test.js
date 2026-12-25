@@ -1,6 +1,7 @@
 // Addendum E, admin frontend: the pure helpers the Review / Pull requests pages use to grey the button of the state a
 // row is already in and to say where a category comes from, and the API facts those helpers read (the `reason`
 // strings of SPEC section 3 and the admin fields on the public detail endpoints). Real mongod.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

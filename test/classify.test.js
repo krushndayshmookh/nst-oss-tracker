@@ -1,3 +1,4 @@
+import './helpers/clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { batchesForYear, classify, compileRules, isNstOwner, yearLabel } from '../src/classify.js';
