@@ -1,5 +1,6 @@
 // Regression tests for the second review of addenda A-C: bounded caches, unambiguous cache keys, cache invalidation
 // only by real admin writes, academic-year corrections, scheduler slots, PR explorer sort. Real mongod.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import v8 from 'node:v8';

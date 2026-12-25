@@ -324,8 +324,8 @@ export function stackRows(rows, { full = false, max = null, empty = 'None in thi
     const summary = sum ? r.parts.filter((p) => p.value > 0).map((p) => `${p.label} ${fmt.pct(p.value, sum)}`).join(', ') : empty;
     return [
       h('dt', null, r.href ? h('a', { href: r.href }, r.label) : r.label, r.sub ? h('small', null, r.sub) : null),
-      !sum ? h('dd', { class: 'hbars-empty muted' }, empty) : h('dd', { class: 'track', role: 'img', 'aria-label': `${r.label}: ${summary}` },
-        sum ? h('span', { class: 'stackbar', style: { width: `${width}%` } }, r.parts.filter((p) => p.value > 0).map((p) => h('i', {
+      !sum ? h('dd', { class: 'hbars-empty muted' }, empty) : h('dd', { class: 'track' },
+        sum ? h('span', { class: 'stackbar', role: 'img', 'aria-label': `${r.label}: ${summary}`, style: { width: `${width}%` } }, r.parts.filter((p) => p.value > 0).map((p) => h('i', {
           class: p.cls, style: { flex: `${p.value} 0 0` }, title: `${p.label}: ${p.title || fmt.num(p.value)} (${fmt.pct(p.value, sum)})`,
         }, full && p.value / sum >= 0.12 ? h('b', null, fmt.pct(p.value, sum)) : null))) : null),
       sum ? h('dd', { class: 'val' }, r.text, r.note ? h('small', null, r.note) : null) : null,

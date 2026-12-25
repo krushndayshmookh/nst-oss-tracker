@@ -440,6 +440,15 @@ export async function activeScoresJob(db) {
 }
 
 /**
+ * Records that an admin changed something the scores are computed from without a job doing it: a student added,
+ * edited, deactivated or purged, a decision set or reset. (A reset clears `overrideAt` and a student edit leaves no
+ * date at all, so neither can be found afterwards by looking at the data.)
+ */
+export async function markDataChanged(db, now = new Date()) {
+  await db.collection('settings').updateOne({ _id: 'dataChangedAt' }, { $set: { at: now } }, { upsert: true });
+}
+
+/**
  * Are the stored scores older than the data they were computed from? True when they were never computed, the program
  * settings changed, a fetch / reclassify / import finished, or an admin changed a classification or a student since.
  */
@@ -449,6 +458,8 @@ export async function isStale(db, state = null) {
   const at = state.computedAt;
   const settings = await db.collection('settings').findOne({ _id: 'programs' }, { projection: { updatedAt: 1 } });
   if (settings?.updatedAt && settings.updatedAt > at) return true;
+  const changed = await db.collection('settings').findOne({ _id: 'dataChangedAt' });
+  if (changed?.at instanceof Date && changed.at > at) return true;
   const job = await db.collection('jobs').findOne({ type: { $in: ['sync', 'backfill', 'reclassify', 'import'] }, finishedAt: { $gt: at } }, { projection: { _id: 1 } });
   if (job) return true;
   for (const name of ['prs', 'repos', 'owners']) {

@@ -2,6 +2,7 @@
 // mongod. Skipped when Playwright is not installed. Covers: the second password is asked every time the page is opened,
 // Lock, the lock on leaving, a 401 going back to the prompt, every view rendering, the note + flag, and the wording rule
 // ("readiness score" everywhere; "estimated selection rate" only once outcomes exist).
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

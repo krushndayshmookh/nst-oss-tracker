@@ -1,4 +1,5 @@
 // Sync / backfill handlers and scripts against a real mongod and an in-memory GitHub (mocked fetch).
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';

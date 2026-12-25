@@ -1,4 +1,5 @@
 // SPEC addendum I5: public API for contributions (issues raised, reviews given) against a real mongod.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMongo } from './helpers/mongo.js';

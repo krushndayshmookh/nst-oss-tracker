@@ -46,7 +46,7 @@ export default async function (el, ctx) {
   // technology mix of the PRs to this organisation (SPEC addendum H): only worth a card when it has several
   const tech = data.tech || null;
   if (tech && ((tech.language || []).length > 1 || (tech.domain || []).length > 1)) {
-    const opts = { ctx, all: true, n: 5, value: (r) => r.prs, text: (r) => `${fmt.num(r.prs)} PRs`, note: (r) => `${fmt.num(r.merged)} merged` };
+    const opts = { ctx, all: true, n: 5, value: (r) => r.prs, text: (r) => `${fmt.num(r.prs)} ${r.prs === 1 ? 'PR' : 'PRs'}`, note: (r) => `${fmt.num(r.merged)} merged` };
     put(el, h('div', { class: 'grid grid-2' },
       card({ title: 'Languages of the pull requests' }, techList(tech.language || [], { ...opts, by: 'language' })),
       card({ title: 'Technology areas' }, techList(tech.domain || [], { ...opts, by: 'domain' }))));

@@ -823,9 +823,32 @@ export function rangeBar({ presets = [], query = {}, onChange, defaultKey = 'ay'
   const toId = nextId('range-to');
   const from = h('input', { type: 'date', id: fromId, name: 'from', value: query.from || '', class: query.from ? 'is-set' : null, max: query.to || null });
   const to = h('input', { type: 'date', id: toId, name: 'to', value: query.to || '', class: query.to ? 'is-set' : null, min: query.from || null });
-  const onDate = () => { if (from.value || to.value) emit({ from: from.value, to: to.value }); else emit({}); };
-  from.addEventListener('change', onDate);
-  to.addEventListener('change', onDate);
+  // A year being typed passes through 0002, 0020, 0202: such a value is not sent (the server refuses days outside 1970 to 2199).
+  const usable = (v) => !v || (v >= '1970-01-01' && v <= '2199-12-31');
+  const route = globalThis.location?.hash;
+  let keys = false;   // the last action in the fields was a key press, not the mouse
+  let dirty = false;  // a typed day that has not been applied yet
+  const commit = () => {
+    if (!usable(from.value) || !usable(to.value)) return;
+    dirty = false;
+    if (from.value === (query.from || '') && to.value === (query.to || '')) return;
+    if (from.value || to.value) emit({ from: from.value, to: to.value }); else emit({});
+  };
+  // A day picked with the mouse applies at once. A day typed on the keyboard fires `change` after every key, and
+  // applying each one re-renders the page under the reader's fingers, so typed days apply on Enter or on leaving
+  // both fields (moving from one to the other applies nothing yet).
+  for (const input of [from, to]) {
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); else keys = true; });
+    input.addEventListener('pointerdown', () => { keys = false; });
+    input.addEventListener('change', () => { if (keys) dirty = true; else commit(); });
+    input.addEventListener('blur', (e) => {
+      keys = false;
+      if (!dirty || e.relatedTarget === from || e.relatedTarget === to) return;
+      // Going back re-renders the page, which removes the focused field and fires `blur`: that is not the reader applying a day.
+      if (globalThis.location?.hash !== route) return;
+      commit();
+    });
+  }
   return h('div', { class: 'rangebar', role: 'group', 'aria-label': 'Date range' },
     h('div', { class: 'btn-group' }, presets.map((p) => h('button', {
       type: 'button', name: `range-${p.key}`, class: ['btn btn-sm', p.key === activeKey && 'is-on'], 'aria-pressed': p.key === activeKey ? 'true' : 'false',

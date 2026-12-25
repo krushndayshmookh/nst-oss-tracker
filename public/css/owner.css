@@ -82,6 +82,7 @@ table.data td.is-zero { color: var(--ink-3); }
 .matrix td.m-heat-2 { background: color-mix(in srgb, var(--heat) 17%, var(--surface)); }
 .matrix td.m-heat-3 { background: color-mix(in srgb, var(--heat) 28%, var(--surface)); }
 .matrix td.m-heat-4 { background: color-mix(in srgb, var(--heat) 40%, var(--surface)); }
+.matrix td.m-heat-3 .m-rate, .matrix td.m-heat-4 .m-rate { color: var(--ink); }
 table.data.matrix tbody tr:hover > td[class*="m-heat-"] { filter: brightness(0.97); }
 
 .caveats { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); font-size: var(--fs-data); }

@@ -1,4 +1,5 @@
 // SPEC addenda A (date ranges, academic year, activity), B (missing data) and C (scheduled fetch) against a real mongod.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMongo } from './helpers/mongo.js';

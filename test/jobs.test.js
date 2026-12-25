@@ -1,4 +1,5 @@
 // Job runner, ingest edge cases and the legacy import against a real mongod.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';

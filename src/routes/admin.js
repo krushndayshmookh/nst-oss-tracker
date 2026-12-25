@@ -10,6 +10,7 @@ import { csvLine, parseCsv } from '../csv.js';
 import { invalidateAll } from '../cache.js';
 import { allOf } from '../ranged.js';
 import { loadAcademicYear, saveAcademicYear, validateAcademicYear, validateAcademicYearHistory } from '../dates.js';
+import { markDataChanged } from '../scores.js';
 import { ensureSchedule, parseUntil, pauseSchedule, resumeSchedule, scheduleOut, updateSchedule, validateSchedule } from '../scheduler.js';
 import {
   COLLATION, MISSING_FILTERS, MISSING_KEYS, adminStudentOut, cohortFilter, contains, findStudent, flag, intParam, jobOut, lc, missingOf, oneOf,
@@ -26,12 +27,19 @@ const BACKFILL_STATUSES = ['pending', 'running', 'done', 'error'];
 const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})$/;
 const conflict = (m) => new ApiError(409, 'conflict', m);
 
-/** Accepts a login, "@login" or a github.com profile URL. Returns the login or null. */
+/** First path segments of github.com that are pages, not accounts: "github.com/orgs/x" is not the user "orgs". */
+const NOT_PROFILES = new Set(['orgs', 'users', 'settings', 'apps', 'sponsors', 'marketplace', 'topics', 'collections', 'features',
+  'enterprise', 'organizations', 'login', 'join', 'search', 'pulls', 'issues', 'notifications', 'explore', 'trending', 'about', 'pricing']);
+
+/** Accepts a login, "@login" or a github.com profile URL (not another github.com page). Returns the login or null. */
 export function parseUsername(input) {
   let s = String(input ?? '').trim();
   if (!s) return null;
   const m = s.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#\s]+)/i);
-  if (m) s = m[1];
+  if (m) {
+    if (NOT_PROFILES.has(m[1].toLowerCase())) return null;
+    s = m[1];
+  }
   s = s.replace(/^@/, '');
   return LOGIN_RE.test(s) ? s : null;
 }
@@ -230,6 +238,7 @@ export function adminRouter({ db, config, auth, github = null }) {
       throw e;
     }
     await afterStudentSetChanged([doc._id]);
+    await markDataChanged(db);
     const job = await enqueue(db, 'backfill', { users: [doc.username] });
     res.status(201).json({ student: adminStudentOut(await c.students.findOne({ _id: doc._id })), job: { id: job._id } });
   });
@@ -316,6 +325,7 @@ export function adminRouter({ db, config, auth, github = null }) {
       job = await enqueue(db, 'backfill', { users: docs.map((d) => d.username) });
     }
     if (cohortChanged) await refreshAggregates(db);
+    if (updates.length || docs.length) await markDataChanged(db);
     const count = (st) => results.filter((x) => x.status === st).length;
     res.json({ results, added: count('added'), updated: count('updated'), exists: count('exists'), invalid: count('invalid'), job: job ? { id: job._id } : null });
   });
@@ -352,6 +362,7 @@ export function adminRouter({ db, config, auth, github = null }) {
       await db.collection('contributions').updateMany({ author: s._id }, { $set: denorm });
       await refreshAggregates(db);
     }
+    await markDataChanged(db);
     res.json({ student: adminStudentOut(await c.students.findOne({ _id: s._id })) });
   });
 
@@ -373,6 +384,7 @@ export function adminRouter({ db, config, auth, github = null }) {
       await db.collection('contributions').updateMany({ author: s._id }, { $set: { active: false } });
     }
     await refreshAggregates(db);
+    await markDataChanged(db);
     res.json({ ok: true, purged: purge, prsRemoved, contributionsRemoved });
   });
 
@@ -402,6 +414,7 @@ export function adminRouter({ db, config, auth, github = null }) {
     if (!upd.matchedCount) throw notFound('pr not found');
     await reclassify(db, { prFilter: { _id: url }, repoFilter: null });
     await refreshAggregates(db);
+    await markDataChanged(db);
     const pr = await c.prs.findOne({ _id: url });
     res.json({ ok: true, pr: prOut(pr, await studentMap(db, [pr.author])), affected: { prs: 1 } });
   });
@@ -414,6 +427,7 @@ export function adminRouter({ db, config, auth, github = null }) {
     if (!upd.matchedCount) throw notFound('repo not found');
     const result = await reclassify(db, { prFilter: { repoLc: id }, repoFilter: { _id: id }, contribFilter: { repoLc: id } });
     await refreshAggregates(db);
+    await markDataChanged(db);
     res.json({ ok: true, repo: repoOut(await c.repos.findOne({ _id: id })), affected: { prs: result.prs, repos: result.repos, contributions: result.contributions } });
   });
 
@@ -425,6 +439,7 @@ export function adminRouter({ db, config, auth, github = null }) {
     if (!upd.matchedCount) throw notFound('owner not found');
     const result = await reclassify(db, { prFilter: { ownerLc: id }, repoFilter: { ownerLc: id }, contribFilter: { ownerLc: id } });
     await refreshAggregates(db);
+    await markDataChanged(db);
     res.json({ ok: true, org: orgOut(await c.owners.findOne({ _id: id })), affected: { prs: result.prs, repos: result.repos, contributions: result.contributions } });
   });
 

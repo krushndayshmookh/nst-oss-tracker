@@ -1,6 +1,7 @@
 // Public frontend logic of addenda D, E (mix bar) and F that runs without a browser: the pure helpers of
 // public/js/pages/campus-common.js on fixtures shaped like GET /api/campuses and GET /api/activity, and the wiring
 // of the Campuses routes. Rendering was checked in headless Chromium (1280 / 375 px, light / dark).
+import './helpers/clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -195,4 +196,16 @@ test('wiring: Campuses nav item, both routes, shared mix bar and its legend', ()
     assert.doesNotMatch(src, /class: \[?'mix'/, `${f} builds its own mix bar`);
     if (/label: 'Mix'/.test(src) && f !== 'campus-common.js') assert.match(src, /mixLegend\(\)/, `${f} has a Mix column without the legend`);
   }
+});
+
+test('date range in the URL: a day the server would refuse (30 Feb, before 1970, after 2199) is dropped, not sent', async () => {
+  const { sanitizeRange } = await import('../public/js/pages/common.js');
+  assert.deepEqual(sanitizeRange({ from: '2026-02-30', to: '2026-03-01', campus: 'RU' }), { to: '2026-03-01', campus: 'RU' });
+  assert.deepEqual(sanitizeRange({ from: '2026-04-31' }), {});
+  assert.deepEqual(sanitizeRange({ from: '1960-01-01', to: '2026-03-01' }), { to: '2026-03-01' });
+  assert.deepEqual(sanitizeRange({ from: '2026-03-01', to: '2300-01-01' }), { from: '2026-03-01' });
+  assert.deepEqual(sanitizeRange({ from: 'yesterday', page: '2' }), { page: '2' });
+  assert.equal(sanitizeRange({ from: '2028-02-29', to: '2028-03-01' }), null, 'a leap day is a day');
+  assert.equal(sanitizeRange({ from: '2026-07-01', to: '2027-06-30' }), null);
+  assert.deepEqual(sanitizeRange({ from: '2026-08-01', to: '2026-07-01' }), { from: '2026-07-01', to: '2026-08-01' });
 });

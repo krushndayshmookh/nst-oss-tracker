@@ -81,7 +81,7 @@ a program, then `"calibrated"` (the UI may then ALSO show the per-band past sele
       "byCampusYear": [ { "campus": "RU", "year": "2nd year", "batch": 2025, "students": 600, "counts": BandCounts, "realChance": 9, "per100": 1.5, "smallCohort": false } ],
       "calibration": null } ],                                  // or Calibration (see GET /outcomes)
   "byCampus": [ { "campus": "RU", "students": 1504, "realChance": 14, "per100": 0.9, "strong": 2, "possible": 12, "smallCohort": false } ],   // prestigious programs combined; 'Unknown' last; smallCohort = fewer than 30 students
-  "byYear":   [ { "year": "2nd year", "batch": 2025, "students": 900, "realChance": 11, "per100": 1.2, "strong": 2, "possible": 9, "smallCohort": false } ],   // newest batch first
+  "byYear":   [ { "year": "2nd year", "batch": 2025, "students": 900, "realChance": 11, "per100": 1.2, "strong": 2, "possible": 9, "smallCohort": false } ],   // one group per year label, 1st year first, Unknown last; `batch` is null when the label covers several batches (alumni, Unknown)
   "flags": { "shortlist": 6, "watch": 11, "not_applying": 2 },
   "disclaimer": "Readiness score: a transparent heuristic computed from public GitHub pull requests … It is not a probability of selection: …" }
 

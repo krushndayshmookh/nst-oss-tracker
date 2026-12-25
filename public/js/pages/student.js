@@ -78,7 +78,7 @@ export default async function (el, ctx) {
   // language / technology-area mix of everything the student sent in the period (SPEC addendum H)
   const tech = data.tech || null;
   if (tech && ((tech.language || []).length || (tech.domain || []).length)) {
-    const opts = { ctx, all: true, n: 6, value: (r) => r.prs, text: (r) => `${fmt.num(r.prs)} PRs`,
+    const opts = { ctx, all: true, n: 6, value: (r) => r.prs, text: (r) => `${fmt.num(r.prs)} ${r.prs === 1 ? 'PR' : 'PRs'}`,
       note: (r) => (r.osMerged ? `${fmt.num(r.osMerged)} merged open source` : `${fmt.num(r.merged)} merged`) };
     put(el,
       h('div', { class: 'section-head' }, h('h2', null, 'Technologies'),

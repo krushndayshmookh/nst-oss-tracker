@@ -1,0 +1,68 @@
+# Tests and a manifest check on every push to main and every pull request. Nothing is built, pushed or deployed here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The tests start their own mongod (test/helpers/mongo.js). Take the binary from the image the cluster runs,
+      # so the suite and production use the same server version.
+      - name: Get mongod
+        run: |
+          image="$(grep -oE 'mongo:[0-9]+\.[0-9]+\.[0-9]+' k8s/10-mongo.yaml | head -n 1)"
+          test -n "$image"
+          id="$(docker create "$image")"
+          docker cp "$id:/usr/bin/mongod" "$RUNNER_TEMP/mongod"
+          docker rm "$id" > /dev/null
+          "$RUNNER_TEMP/mongod" --version
+          echo "MONGOD_BIN=$RUNNER_TEMP/mongod" >> "$GITHUB_ENV"
+
+      - run: npm test
+
+  manifests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Kustomize build
+        run: kubectl kustomize k8s > /dev/null
+
+      - name: Every manifest parses as YAML
+        run: |
+          python3 - <<'PY'
+          import glob, sys, yaml
+          files = sorted(glob.glob('k8s/*.yaml') + glob.glob('k8s/*.yaml.*') + glob.glob('.github/workflows/*.yml'))
+          for path in files:
+              with open(path) as f:
+                  docs = [d for d in yaml.safe_load_all(f) if d is not None]
+              if not docs:
+                  sys.exit(f'{path}: no documents')
+              print(f'{path}: {len(docs)} document(s)')
+          PY

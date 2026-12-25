@@ -1,4 +1,5 @@
 // Regression tests for the review findings on fetching, importing and security hardening.
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
@@ -483,4 +484,18 @@ test('k8s manifests: MongoDB needs credentials, only labelled pods reach it, pod
   assert.ok(!/cronjob/i.test((await k8s('kustomization.yaml')).replace(/^#.*$/gm, '')));
   const secret = await k8s('secret.example.yaml');
   for (const key of ['MONGO_ROOT_PASSWORD', 'MONGO_APP_PASSWORD', 'MONGODB_URI', 'ADMIN_PASSWORD', 'SESSION_SECRET']) assert.match(secret, new RegExp(key));
+});
+
+// ---------- a github.com page that is not a profile is not a login ----------
+
+test('adding a student: github.com/orgs/x and similar pages are refused, profile URLs still work', async () => {
+  const { parseUsername } = await import('../src/routes/admin.js');
+  assert.equal(parseUsername('https://github.com/orgs/example/people'), null);
+  assert.equal(parseUsername('github.com/settings/profile'), null);
+  assert.equal(parseUsername('https://github.com/Sponsors/someone'), null);
+  assert.equal(parseUsername('https://github.com/some-student'), 'some-student');
+  assert.equal(parseUsername('https://www.github.com/some-student/repo'), 'some-student');
+  assert.equal(parseUsername('@some-student'), 'some-student');
+  // typed as a bare login, a reserved word is still just a login
+  assert.equal(parseUsername('about'), 'about');
 });

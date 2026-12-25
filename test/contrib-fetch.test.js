@@ -1,5 +1,6 @@
 // Addendum I (agent A): issue / review fetching, document mapping, upsert, prune and the sync integration.
 // Real mongod, mocked GitHub (test/helpers/github.js).
+import './helpers/clock.js';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMongo } from './helpers/mongo.js';

@@ -4,6 +4,7 @@
 // endpoint and params of each kind, the issue and review tables, the new students columns and sorts, the profile tabs
 // and state chips, the overview cards and chart series, the activity metric options, campus columns, project and
 // organisation links, admin summaries, pages against an API without the addendum, and that API text stays text.
+import './helpers/clock.js';
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -582,4 +583,46 @@ test('project page without PRs (issues or reviews only): no PR tables, a plain n
   assert.deepEqual(labels, ['Pull requests by NST students', 'Issues raised', 'Reviews given']);
   assert.match(text(el), /No pull requests by NST students in this project\./);
   assert.equal(el.querySelectorAll('table').length, 0);
+});
+
+test('date range fields: a typed day applies on Enter or on leaving the field, a picked day at once, a half-typed year never', async () => {
+  const { rangeBar } = await import('../public/js/lib/ui.js');
+  const sent = [];
+  const bar = rangeBar({ presets: [{ key: 'ay', label: 'AY 2026-27', from: '2026-07-01', to: '2027-06-30' }], query: { to: '2026-12-31' }, onChange: (p) => sent.push(p) });
+  const from = bar.querySelector('input[name=from]');
+  const key = (k) => from.dispatch('keydown', { key: k });
+  // typing 01/07/2026: the browser reports a change after every key, the year passes through 0002, 0020, 0202
+  for (const [k, value] of [['0', ''], ['1', ''], ['0', ''], ['7', ''], ['2', '0002-07-01'], ['0', '0020-07-01'], ['2', '0202-07-01'], ['6', '2026-07-01']]) {
+    key(k);
+    from.value = value;
+    from.dispatch('change');
+  }
+  assert.deepEqual(sent, [], 'nothing is applied while the reader types');
+  key('Enter');
+  assert.deepEqual(sent, [{ from: '2026-07-01', to: '2026-12-31', range: '' }]);
+  key('Enter');
+  assert.equal(sent.length, 2, 'Enter applies what is in the fields');
+  // leaving the field applies a typed day too; a year that is not usable is never sent
+  sent.length = 0;
+  key('ArrowUp'); from.value = '2026-08-01'; from.dispatch('change'); from.dispatch('blur');
+  assert.deepEqual(sent.map((p) => p.from), ['2026-08-01']);
+  key('2'); from.value = '0002-08-01'; from.dispatch('change'); from.dispatch('blur');
+  assert.equal(sent.length, 1);
+  // picked in the calendar (no key): at once
+  from.value = '2026-09-01'; from.dispatch('change');
+  assert.deepEqual(sent.map((p) => p.from), ['2026-08-01', '2026-09-01']);
+  // From, then To: nothing is applied until both fields are left
+  sent.length = 0;
+  const to = bar.querySelector('input[name=to]');
+  key('2'); from.value = '2026-08-01'; from.dispatch('change'); from.dispatch('blur', { relatedTarget: to });
+  assert.deepEqual(sent, []);
+  to.dispatch('keydown', { key: '3' }); to.value = '2026-09-30'; to.dispatch('change'); to.dispatch('blur');
+  assert.deepEqual(sent, [{ from: '2026-08-01', to: '2026-09-30', range: '' }]);
+  // a mouse pick after a key press applies at once; an autofill key event has no `key`
+  sent.length = 0;
+  from.dispatch('keydown', {}); from.dispatch('pointerdown'); from.value = '2026-08-15'; from.dispatch('change');
+  assert.equal(sent.length, 1);
+  // a key that changes nothing applies nothing
+  key('ArrowRight'); from.dispatch('blur');
+  assert.equal(sent.length, 1);
 });

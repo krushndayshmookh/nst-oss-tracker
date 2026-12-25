@@ -63,7 +63,7 @@ export default async function summaryPage(el, ctx, shared) {
     const shown = rows.filter((r) => r.students > 0);
     const max = Math.max(0, ...shown.map((r) => r.per100 || 0));
     return h('dl', { class: 'hbars' }, shown.map((r) => [
-      h('dt', null, h('a', { href: hrefOf(r) }, nameOf(r)), h('small', null, `${fmt.num(r.students)} students`)),
+      h('dt', null, h('a', { href: hrefOf(r) }, nameOf(r)), h('small', null, plural(r.students, 'student'))),
       h('dd', null, h('div', { class: ['track', r.smallCohort && 'is-small'] }, h('span', { style: { width: `${max ? ((r.per100 || 0) / max) * 100 : 0}%` } }))),
       h('dd', { class: 'val', title: `${r.strong} Strong, ${r.possible} Possible` }, fmt.num(r.realChance), h('small', null, `${rate(r.per100)} per 100`)),
     ]));
