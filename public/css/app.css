@@ -213,7 +213,7 @@ img, svg, canvas { max-width: 100%; }
 .brand-sub { font-size: var(--fs-xs); color: var(--mast-ink-2); }
 .brand-tag {
   margin-left: 4px; padding: 1px 7px; border: 1px solid var(--mast-mark); border-radius: 999px;
-  font-size: var(--fs-xs); color: var(--mast-mark); align-self: center;
+  font-size: var(--fs-xs); color: var(--mast-ink); align-self: center;
 }
 
 .site-nav { display: flex; align-items: stretch; gap: 2px; margin-left: auto; min-width: 0; }
@@ -476,6 +476,8 @@ table.data tr.group > * { border-top: 1px solid var(--rule-strong); }
 table.data td.empty-cell { padding: 0; }
 table.data a { text-decoration: none; }
 table.data a:hover { text-decoration: underline; }
+/* a link next to plain text in the same cell keeps its underline, colour alone does not set it apart */
+table.data tr.subtotal a, table.data .sub a { text-decoration: underline; }
 table.data .sub { display: block; color: var(--ink-3); font-size: var(--fs-sm); }
 .table-compact th, .table-compact td { padding-top: 4px; padding-bottom: 4px; }
 
