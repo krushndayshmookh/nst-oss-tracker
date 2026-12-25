@@ -7,7 +7,7 @@ import { startApp, TEST_PASSWORD } from './helpers/app.js';
 import { insertStudents, prNode } from './helpers/fixtures.js';
 import { collections, ensureIndexes } from '../src/db.js';
 import { refreshAggregates, upsertPRs } from '../src/ingest.js';
-import { invalidateContext } from '../src/classify.js';
+import { academicYearStart as yearLabelStart, invalidateContext } from '../src/classify.js';
 import { registerHandler, unregisterHandler, runInline, whenIdle } from '../src/jobs.js';
 import { ownerProblem } from '../src/config.js';
 import { OWNER_SESSION_MS } from '../src/owner.js';
@@ -955,4 +955,39 @@ test('outcome converter: reads the real workbook without a dependency', { skip: 
   assert.ok(r.rows.length >= 10);
   for (const o of r.rows) assert.match(o.username, /^[a-z\d][a-z\d-]{0,38}$/i);
   assert.throws(() => readSheet('data/GSoC_Mentees.xlsx', 'No such tab'), /no tab named/);
+});
+
+// ---------- fixes of December 2026 ----------
+
+test('owner summary: "by year" has one group per year label, also when several batches share it (alumni, Unknown)', async () => {
+  const db = await freshDb();
+  await ensurePrograms(db, new Date());
+  const ay = Number(yearLabelStart());
+  // two graduated batches, a batch that has not started and a student without a batch, all at RU; one current batch at ADYPU
+  await insertStudents(db, [
+    { username: 'old1', campus: 'RU', batch: ay - 4 }, { username: 'old2', campus: 'RU', batch: ay - 5 }, { username: 'old3', campus: 'RU', batch: ay - 5 },
+    { username: 'next', campus: 'RU', batch: ay + 1 }, { username: 'nobatch', campus: 'RU', batch: null },
+    { username: 'first', campus: 'ADYPU', batch: ay },
+  ]);
+  await refreshAggregates(db);
+  const app = await startApp(db, { ownerPassword: OWNER_PASSWORD });
+  const s = session(app);
+  try {
+    await s.login();
+    await s.unlock();
+    await app.get('/api/owner/summary'); // queues the first computation
+    await whenIdle(db);
+    const sum = (await app.get('/api/owner/summary')).body;
+    assert.equal(sum.students, 6);
+    assert.deepEqual(sum.byYear.map((g) => [g.year, g.batch, g.students]), [['1st year', ay, 1], ['alumni', null, 3], ['Unknown', null, 2]]);
+    for (const p of sum.programs) {
+      assert.deepEqual(p.byYear.map((g) => [g.year, g.students]), [['1st year', 1], ['alumni', 3], ['Unknown', 2]], p.key);
+      assert.deepEqual(p.byCampusYear.map((g) => [g.campus, g.year, g.batch, g.students]),
+        [['ADYPU', '1st year', ay, 1], ['RU', 'alumni', null, 3], ['RU', 'Unknown', null, 2]], p.key);
+      assert.equal(p.byYear.reduce((a, g) => a + g.students, 0), sum.students, 'the year groups add up to the students');
+      assert.equal(p.byYear.reduce((a, g) => a + Object.values(g.counts).reduce((x, y) => x + y, 0), 0), sum.students);
+    }
+  } finally {
+    await app.close();
+  }
 });

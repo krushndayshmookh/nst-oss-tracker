@@ -2,7 +2,7 @@
 // the owner cookie (src/owner.js). Responses are never cached: `no-store`, and nothing here touches the shared public cache.
 import express from 'express';
 import { ApiError, badRequest, notFound } from '../auth.js';
-import { yearLabel } from '../classify.js';
+import { YEAR_LABELS, yearLabel } from '../classify.js';
 import { csvLine, parseCsv } from '../csv.js';
 import { isYmd, zoned, TZ } from '../dates.js';
 import { pastResults } from '../pastResults.js';
@@ -125,13 +125,15 @@ export function ownerRouter({ db, config, owner }) {
     const { state, stale, job } = await freshness();
     const docs = await scores.find(cohort, { projection: { ...lightProjection(keys), programOrgs: 0 } }).toArray();
     const students = await db.collection('students').countDocuments({ active: true, ...cohort });
-    const sizes = { campus: new Map(), batch: new Map(), both: new Map() };
+    // Groups "by year" are keyed by the year-of-study label, not by the batch: several batches share one label (every
+    // batch that has graduated is "alumni"; no batch and a batch that has not started are both "Unknown").
+    const sizes = { campus: new Map(), year: new Map(), both: new Map() };
     for await (const g of db.collection('students').aggregate([{ $match: { active: true, ...cohort } }, { $group: { _id: { campus: '$campus', batch: '$batch' }, n: { $sum: 1 } } }])) {
       const campus = g._id.campus || 'Unknown';
-      const batch = g._id.batch ?? null;
+      const year = yearLabel(g._id.batch ?? null, now);
       sizes.campus.set(campus, (sizes.campus.get(campus) || 0) + g.n);
-      sizes.batch.set(batch, (sizes.batch.get(batch) || 0) + g.n);
-      sizes.both.set(`${campus}|${batch}`, g.n);
+      sizes.year.set(year, (sizes.year.get(year) || 0) + g.n);
+      sizes.both.set(`${campus}|${year}`, (sizes.both.get(`${campus}|${year}`) || 0) + g.n);
     }
     const group = (keyOf, sizeOf, shape, pick) => {
       const groups = new Map();
@@ -139,17 +141,19 @@ export function ownerRouter({ db, config, owner }) {
         const k = keyOf(d);
         let g = groups.get(k);
         if (!g) { g = { ...shape(d), students: sizeOf(d), acc: pick.init() }; groups.set(k, g); }
+        else if ('batch' in g && g.batch !== (d.batch ?? null)) g.batch = null; // a label that covers several batches names none
         pick.add(g.acc, d);
       }
       return [...groups.values()].map(({ acc, ...g }) => ({ ...g, ...pick.out(acc, g.students), smallCohort: g.students < SMALL_COHORT }));
     };
     const campusOrder = (a, b) => (a.campus === 'Unknown') - (b.campus === 'Unknown') || (a.campus < b.campus ? -1 : a.campus > b.campus ? 1 : 0);
-    const batchOrder = (a, b) => (a.batch === null) - (b.batch === null) || (b.batch ?? 0) - (a.batch ?? 0);
+    const yearOrder = (a, b) => YEAR_LABELS.indexOf(a.year) - YEAR_LABELS.indexOf(b.year); // newest batch first, Unknown last
+    const yearOf = (d) => yearLabel(d.batch, now);
     const byCampus = (pick) => group((d) => d.campus || 'Unknown', (d) => sizes.campus.get(d.campus || 'Unknown') || 0, (d) => ({ campus: d.campus || 'Unknown' }), pick).sort(campusOrder);
-    const byYear = (pick) => group((d) => d.batch ?? null, (d) => sizes.batch.get(d.batch ?? null) || 0,
-      (d) => ({ year: yearLabel(d.batch, now), batch: d.batch ?? null }), pick).sort(batchOrder);
-    const byCampusYear = (pick) => group((d) => `${d.campus || 'Unknown'}|${d.batch ?? null}`, (d) => sizes.both.get(`${d.campus || 'Unknown'}|${d.batch ?? null}`) || 0,
-      (d) => ({ campus: d.campus || 'Unknown', year: yearLabel(d.batch, now), batch: d.batch ?? null }), pick).sort((a, b) => campusOrder(a, b) || batchOrder(a, b));
+    const byYear = (pick) => group(yearOf, (d) => sizes.year.get(yearOf(d)) || 0,
+      (d) => ({ year: yearOf(d), batch: d.batch ?? null }), pick).sort(yearOrder);
+    const byCampusYear = (pick) => group((d) => `${d.campus || 'Unknown'}|${yearOf(d)}`, (d) => sizes.both.get(`${d.campus || 'Unknown'}|${yearOf(d)}`) || 0,
+      (d) => ({ campus: d.campus || 'Unknown', year: yearOf(d), batch: d.batch ?? null }), pick).sort((a, b) => campusOrder(a, b) || yearOrder(a, b));
 
     const programs = enabled.map((p) => {
       const counts = emptyBands();
