@@ -27,12 +27,19 @@ const BACKFILL_STATUSES = ['pending', 'running', 'done', 'error'];
 const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})$/;
 const conflict = (m) => new ApiError(409, 'conflict', m);
 
-/** Accepts a login, "@login" or a github.com profile URL. Returns the login or null. */
+/** First path segments of github.com that are pages, not accounts: "github.com/orgs/x" is not the user "orgs". */
+const NOT_PROFILES = new Set(['orgs', 'users', 'settings', 'apps', 'sponsors', 'marketplace', 'topics', 'collections', 'features',
+  'enterprise', 'organizations', 'login', 'join', 'search', 'pulls', 'issues', 'notifications', 'explore', 'trending', 'about', 'pricing']);
+
+/** Accepts a login, "@login" or a github.com profile URL (not another github.com page). Returns the login or null. */
 export function parseUsername(input) {
   let s = String(input ?? '').trim();
   if (!s) return null;
   const m = s.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/?#\s]+)/i);
-  if (m) s = m[1];
+  if (m) {
+    if (NOT_PROFILES.has(m[1].toLowerCase())) return null;
+    s = m[1];
+  }
   s = s.replace(/^@/, '');
   return LOGIN_RE.test(s) ? s : null;
 }
