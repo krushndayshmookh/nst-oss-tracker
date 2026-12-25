@@ -584,3 +584,31 @@ test('project page without PRs (issues or reviews only): no PR tables, a plain n
   assert.match(text(el), /No pull requests by NST students in this project\./);
   assert.equal(el.querySelectorAll('table').length, 0);
 });
+
+test('date range fields: a typed day applies on Enter or on leaving the field, a picked day at once, a half-typed year never', async () => {
+  const { rangeBar } = await import('../public/js/lib/ui.js');
+  const sent = [];
+  const bar = rangeBar({ presets: [{ key: 'ay', label: 'AY 2026-27', from: '2026-07-01', to: '2027-06-30' }], query: { to: '2026-12-31' }, onChange: (p) => sent.push(p) });
+  const from = bar.querySelector('input[name=from]');
+  const key = (k) => from.dispatch('keydown', { key: k });
+  // typing 01/07/2026: the browser reports a change after every key, the year passes through 0002, 0020, 0202
+  for (const [k, value] of [['0', ''], ['1', ''], ['0', ''], ['7', ''], ['2', '0002-07-01'], ['0', '0020-07-01'], ['2', '0202-07-01'], ['6', '2026-07-01']]) {
+    key(k);
+    from.value = value;
+    from.dispatch('change');
+  }
+  assert.deepEqual(sent, [], 'nothing is applied while the reader types');
+  key('Enter');
+  assert.deepEqual(sent, [{ from: '2026-07-01', to: '2026-12-31', range: '' }]);
+  key('Enter');
+  assert.equal(sent.length, 2, 'Enter applies what is in the fields');
+  // leaving the field applies a typed day too; a year that is not usable is never sent
+  sent.length = 0;
+  key('ArrowUp'); from.value = '2026-08-01'; from.dispatch('change'); from.dispatch('blur');
+  assert.deepEqual(sent.map((p) => p.from), ['2026-08-01']);
+  key('2'); from.value = '0002-08-01'; from.dispatch('change'); from.dispatch('blur');
+  assert.equal(sent.length, 1);
+  // picked in the calendar (no key): at once
+  from.value = '2026-09-01'; from.dispatch('change');
+  assert.deepEqual(sent.map((p) => p.from), ['2026-08-01', '2026-09-01']);
+});

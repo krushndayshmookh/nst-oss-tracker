@@ -823,9 +823,22 @@ export function rangeBar({ presets = [], query = {}, onChange, defaultKey = 'ay'
   const toId = nextId('range-to');
   const from = h('input', { type: 'date', id: fromId, name: 'from', value: query.from || '', class: query.from ? 'is-set' : null, max: query.to || null });
   const to = h('input', { type: 'date', id: toId, name: 'to', value: query.to || '', class: query.to ? 'is-set' : null, min: query.from || null });
-  const onDate = () => { if (from.value || to.value) emit({ from: from.value, to: to.value }); else emit({}); };
-  from.addEventListener('change', onDate);
-  to.addEventListener('change', onDate);
+  // A year being typed passes through 0002, 0020, 0202: such a value is not sent (the server refuses days outside 1970 to 2199).
+  const usable = (v) => !v || (v >= '1970-01-01' && v <= '2199-12-31');
+  const commit = () => {
+    if (!usable(from.value) || !usable(to.value)) return;
+    if (from.value || to.value) emit({ from: from.value, to: to.value }); else emit({});
+  };
+  // A day picked with the mouse applies at once. A day typed on the keyboard fires `change` after every key, and
+  // applying each one re-renders the page under the reader's fingers, so typed input applies on Enter or on leaving the field.
+  for (const input of [from, to]) {
+    let typing = false;
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { typing = false; commit(); } else if (e.key.length === 1 || /^(Arrow|Backspace|Delete)/.test(e.key)) typing = true;
+    });
+    input.addEventListener('change', () => { if (!typing) commit(); });
+    input.addEventListener('blur', () => { if (typing) { typing = false; commit(); } });
+  }
   return h('div', { class: 'rangebar', role: 'group', 'aria-label': 'Date range' },
     h('div', { class: 'btn-group' }, presets.map((p) => h('button', {
       type: 'button', name: `range-${p.key}`, class: ['btn btn-sm', p.key === activeKey && 'is-on'], 'aria-pressed': p.key === activeKey ? 'true' : 'false',
